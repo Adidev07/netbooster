@@ -9,6 +9,7 @@ test('Pages build preserves repository subpath for all internal pages and assets
   await buildPages({siteUrl:'https://adidev07.github.io/netbooster/',outputDir});
   const home=await readFile(join(outputDir,'index.html'),'utf8');
   const methodology=await readFile(join(outputDir,'methodology','index.html'),'utf8');
+  assert.match(home,/<meta name="google-site-verification" content="nGFgJVO9-yNd6goiJd-vXYEP5uLqg359dvwFZtj99xU" \/>/);
   assert.match(home,/src="\/netbooster\/app.js"/);assert.match(home,/href="\/netbooster\/style.css"/);
   assert.match(home,/href="\/netbooster\/methodology\/"/);assert.match(methodology,/href="\/netbooster\/"/);
   for(const html of [home,methodology])assert.doesNotMatch(html,/(?:href|src)="\/(?!netbooster\/)/);
