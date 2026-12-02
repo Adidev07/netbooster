@@ -1,0 +1,51 @@
+# Application QA report
+
+Date: December 2, 2026
+
+## Fixes made
+
+- Measurement bytes and elapsed time are frozen at the same cutoff. Request-abort cleanup cannot dilute the final throughput result.
+- Upload requests start at 16 KiB, adapt down to 4 KiB for slow connections, and stay below 1 MiB. This avoids waiting for a large initial upload before any sample can be acknowledged.
+- Positive low speeds retain meaningful decimals instead of displaying 0.0 Mbps. Main meters, detailed summaries, graphs, history, and text summaries use consistent formatting.
+- Long digital readings use smaller text to avoid colliding with dial labels.
+- Tightened the desktop height budget after finding four pixels of overflow at 1280×720.
+
+## Automated checks
+
+All 21 tests pass using `node --test`.
+
+Coverage includes exact byte/time conversion, exclusion of warm-up and post-cutoff bytes, cleanup-delay independence, slow/fast upload request sizing, low-speed formatting and exported summary text, meter-label calibration, monotonic needle positions, easing convergence and frame-rate consistency, history validation and limits, activity thresholds, file-time estimates, static routes, and SEO configuration.
+
+## Browser checks
+
+- Automatic tests completed against remote Cloudflare endpoints in desktop and phone-sized browser layouts.
+- Final digital readings matched detailed summaries and the newest local history entries, including very low upload readings.
+- Running-average graphs populated for both directions.
+- Stop and restart worked; cancellation reset both incomplete meters and needles. Incomplete results were not saved.
+- Failed/no-data tests showed an unavailable reading rather than fabricating a completed result.
+- Detailed results expanded and collapsed; the mobile dashboard had no page-level horizontal overflow.
+- FAQ expansion and navigation to the methodology page and back worked.
+
+## Collapsed homepage fit
+
+Both complete meters remained visible. Page dimensions did not exceed viewport dimensions at any of these final checked sizes:
+
+| Viewport | Horizontal scrolling | Vertical scrolling |
+| --- | --- | --- |
+| 1280×720 | None | None |
+| 1024×600 | None | None |
+| 768×1024 | None | None |
+| 390×844 | None | None |
+| 375×667 | None | None |
+| 320×568 | None | None |
+| 667×375 | None | None |
+| 812×375 | None | None |
+| 800×500 | None | None |
+
+The expanded information dashboard intentionally scrolls. The checks above apply to the clean, collapsed homepage at normal browser text sizing.
+
+## Verification limits
+
+These mobile checks used browser viewports, not physical iPhone/Android devices. Independent calibration against a controlled reference network was not performed. Results estimate throughput to Cloudflare; congestion, Wi-Fi, VPNs, endpoint limits, and unacknowledged uploads crossing the cutoff can affect the result. This session observed variable network conditions, including insufficient upload samples before the starting chunk was reduced. No single successful test guarantees provider availability.
+
+Text-summary generation and history export data logic were checked in tests; the final attempt to confirm downloaded files end to end was interrupted by a browser connection failure. The Download result control was clicked again after recovery, but no downloaded file was confirmed from the accessible filesystem. Download delivery is therefore not marked as verified in this audit. No existing history was cleared during testing.
