@@ -16,6 +16,8 @@ test('Pages build preserves repository subpath for all internal pages and assets
   const schema=JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(schema['@type'],'WebApplication');assert.equal(schema.url,'https://adidev07.github.io/netbooster/');
   assert.match(methodology,/rel="canonical" href="https:\/\/adidev07.github.io\/netbooster\/methodology\/"/);
+  assert.deepEqual((await readFile(join(outputDir,'sitemap.txt'),'utf8')).trim().split('\n'),['https://adidev07.github.io/netbooster/','https://adidev07.github.io/netbooster/methodology/']);
+  assert.match(home,/<footer>[\s\S]*href="\/netbooster\/methodology\/">How it works<\/a>/);
   for(const file of STATIC_FILES)assert.ok((await readFile(join(outputDir,file))).length>0);
   assert.match(await readFile(join(outputDir,'sitemap.xml'),'utf8'),/https:\/\/adidev07.github.io\/netbooster\/methodology\//);
 });

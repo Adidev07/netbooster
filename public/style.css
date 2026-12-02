@@ -8,3 +8,4 @@
 /* Number, needle, and arc share the same animation frame and displayed speed. */
 .needle,.dial-fill{transition:none;will-change:transform}.dial-fill{will-change:stroke-dasharray}
 .number[data-compact="true"]{font-size:clamp(18px,12cqi,36px);letter-spacing:-.5px}
+footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}footer a:hover{color:#a31b28}

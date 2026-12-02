@@ -20,6 +20,7 @@ export async function buildPages({siteUrl=process.env.SITE_URL,outputDir=join(ro
   }
   const escape=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   await writeFile(join(outputDir,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[site.href,new URL('methodology/',site).href].map(url=>'<url><loc>'+escape(url)+'</loc></url>').join('')+'</urlset>');
+  await writeFile(join(outputDir,'sitemap.txt'),[site.href,new URL('methodology/',site).href].join('\n')+'\n');
   await writeFile(join(outputDir,'robots.txt'),`User-agent: *\nAllow: /\nSitemap: ${new URL('sitemap.xml',site).href}\n`);
   await writeFile(join(outputDir,'.nojekyll'),'');
   return {siteUrl:site.href,outputDir};
