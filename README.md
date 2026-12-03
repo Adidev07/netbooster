@@ -4,7 +4,7 @@ A minimal Internet speed test with two circular download/upload meters. The test
 
 ## Run locally
 
-Node.js 20 or newer is required. There are no dependencies to install.
+Node.js 20 or newer is required to run the app. There are no runtime dependencies to install. Running the full test suite also requires PowerShell 7 (`pwsh`) for sitemap validation.
 
 ```sh
 node server.mjs
@@ -94,3 +94,9 @@ For a project site, robots.txt lives under the project path; the account-root ro
 Show more info contains a plan checker, decimal/binary transfer calculator, Mbps conversion, timestamp-based history chart with average/best/worst, local PNG result cards, optional DoH comparisons, regional HTTP arrival timing, and HTTP reliability checks. Optional checks are cancellable, deadline-bounded, and interrupted by the main speed test. Neither HTTP request failures nor opaque regional replies establish packet loss or game-server ping. IP lookup uses ipapi.co on demand, with an IP-only ipify fallback and never enters history or result exports.
 
 The manifest and scoped service worker provide installation and cached guides/calculators. The service worker uses network-first caching for listed same-origin assets only and bypasses remote measurements, query-bearing URLs, and APIs. Tests require Internet access. Appearance offers system/light/dark, and selected controls/quick guides offer English/Hindi/Spanish. Embed `?embed=1` in an iframe for a click-to-start widget; automatic measurement is disabled in embed mode. No public measurement API or city/ISP average dataset is claimed.
+
+## Sitemap deployment protection
+
+The Pages build runs `scripts/verify-sitemap.ps1` before uploading the artifact. It parses the XML with DTDs disabled, checks UTF-8, namespace and size/URL limits, requires one existing canonical HTML page per sitemap URL, rejects noindex pages and conflicting crawl directives, and checks that XML/text sitemaps and robots.txt agree. Build tests deliberately exercise malformed XML, duplicate URLs, missing pages, wrong canonicals, noindex, robots blocking and text/XML drift. Local `node --test` therefore requires PowerShell 7 (`pwsh`) alongside Node; the pinned Ubuntu 24.04 CI image includes PowerShell. Run the standalone check with `pwsh -File scripts/verify-sitemap.ps1 -Directory dist -SiteUrl https://adidev07.github.io/netbooster/`.
+
+This prevents the checked site-side deployment regressions. It cannot force or certify Google sitemap processing. Confirm that separately using Search Console Success/Last read or API processing/download fields; live URL Inspection fetch success alone is not that confirmation.

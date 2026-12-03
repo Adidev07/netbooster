@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
@@ -27,6 +27,11 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url || 'https://adidev07.github.io/netbooster' }}
         run: node scripts/build-pages.mjs
+      - name: Validate sitemap and crawl metadata before deployment
+        shell: pwsh
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url || 'https://adidev07.github.io/netbooster' }}
+        run: ./scripts/verify-sitemap.ps1 -Directory dist -SiteUrl $env:SITE_URL
       - name: Upload site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
