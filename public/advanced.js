@@ -1,8 +1,8 @@
 import {formatMbps,readHistory,HISTORY_KEY,durationLabel} from './insights.js';
 import {planPercent,transferSeconds,stats} from './tools-core.js';
-import {httpReliability,dnsComparison,regionalLatency} from './diagnostics.js';
+import {httpReliability,dnsComparison,regionalLatency,lookupConnection} from './diagnostics.js';
 const $=id=>document.getElementById(id);
-let current=null, optional=null, mainRunning=$('start').getAttribute('aria-label')==='Stop test';
+let current=null, optional=null, optionalOutput=null, imageURL=null, mainRunning=$('start').getAttribute('aria-label')==='Stop test';
 const text=(id,value)=>$(id).textContent=value;
 function renderPlan(){const p=planPercent(current?.download,Number($('plan-speed').value));text('plan-output',p===null?'Complete a test and enter a positive plan speed.':`${p.toFixed(1)}% of your ${$('plan-speed').value} Mbps download plan (${formatMbps(current.download)} Mbps measured).`);}
 function renderCalculator(){const n=transferSeconds(Number($('file-size').value),$('file-unit').value,Number($('file-speed').value));text('file-output',n===null?'Enter a positive file size and speed.':durationLabel(n));}
@@ -10,7 +10,7 @@ function renderConverter(){const n=$('convert-mbps').valueAsNumber;text('convert
 $('plan-speed').addEventListener('input',renderPlan);
 for(const id of ['file-size','file-speed','file-unit'])$(id).addEventListener('input',renderCalculator);
 $('convert-mbps').addEventListener('input',renderConverter);
-$('use-measured').onclick=()=>{if(current){$('file-speed').value=current.download.toFixed(3);renderCalculator();}else text('file-output','Complete a test first.');};
+$('use-measured').onclick=()=>{if(current){$('file-speed').value=String(current.download);renderCalculator();}else text('file-output','Complete a test first.');};
 renderCalculator();renderConverter();
 function renderHistory(records){
   const list=[...records].sort((a,b)=>a.date-b.date),max=Math.max(1,...list.flatMap(r=>[r.download,r.upload]));
@@ -45,15 +45,16 @@ function updateLocks(){document.querySelectorAll('.network-check').forEach(b=>b.
 window.addEventListener('netbooster:running',e=>{
   mainRunning=e.detail;
   if(mainRunning){optional?.abort();current=null;renderPlan();$('share-image').disabled=$('save-image').disabled=true;
+    if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;$('image-download-link').hidden=true;$('image-download-link').removeAttribute('href');text('image-status','');
     for(const id of ['idle-latency','loaded-download','loaded-upload','loaded-increase'])text(id,'—');text('bufferbloat-result','Test in progress…');}
   updateLocks();translateControls();
 });
 async function runOptional(output,task){
   if(mainRunning||optional)return;
-  const controller=new AbortController();optional=controller;const deadline=setTimeout(()=>controller.abort(),65000);updateLocks();text(output,'Measuring…');text('diagnostic-status','Optional check running.');
-  try{await task(controller.signal);text('diagnostic-status','Check finished.');}
+  const controller=new AbortController();optional=controller;optionalOutput=output;const deadline=setTimeout(()=>controller.abort(),65000);updateLocks();text(output,'Measuring…');text('diagnostic-status','Optional check running.');
+  try{await task(controller.signal);controller.signal.throwIfAborted();text('diagnostic-status','Check finished.');}
   catch{ text(output,controller.signal.aborted?'Check stopped; no conclusion available.':'Provider unavailable or blocked by this browser. No result inferred.');text('diagnostic-status','Check ended without a complete result.');}
-  finally{clearTimeout(deadline);optional=null;updateLocks();}
+  finally{clearTimeout(deadline);optional=null;optionalOutput=null;updateLocks();}
 }
 $('stop-diagnostics').onclick=()=>optional?.abort();
 $('run-reliability').onclick=()=>runOptional('reliability-output',async signal=>{const r=await httpReliability(signal,n=>text('reliability-output',`${n}/20 requests checked…`));text('reliability-output',`${r.total-r.failed}/${r.total} requests succeeded; ${r.failed} failed. This is HTTP reliability, not packet loss.`);});
@@ -61,11 +62,11 @@ const average=samples=>samples.length?`${stats(samples).average.toFixed(1)} ms (
 $('run-dns').onclick=()=>runOptional('dns-output',async signal=>{const r=await dnsComparison(signal);text('dns-output',r.map(v=>`${v.name}: ${average(v.samples)}`).join(' · '));});
 $('run-regions').onclick=()=>runOptional('regions-output',async signal=>{const r=await regionalLatency(signal);text('regions-output',r.map(v=>`${v.name}: ${average(v.samples)}`).join(' · ')+' — opaque HTTP response timing only.');});
 $('lookup-ip').onclick=()=>runOptional('ip-output',async signal=>{
-  const r=await fetch('https://ipapi.co/json/',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(8000)])});
-  const data=await r.json();if(!r.ok||data.error||typeof data.ip!=='string')throw new Error('Lookup unavailable');
-  text('ip-output',`Public IP: ${data.ip} · Estimated operator: ${typeof data.org==='string'?data.org:'Unavailable'}`);
+  const data=await lookupConnection(signal);
+  signal.throwIfAborted();
+  text('ip-output',`Public IP: ${data.ip} · Estimated operator: ${data.operator||'Unavailable'} · Source: ${data.provider}`);
 });
-$('clear-ip').onclick=()=>{optional?.abort();text('ip-output','Not requested.');};
+$('clear-ip').onclick=()=>{if(optionalOutput==='ip-output')optional?.abort();text('ip-output','Not requested.');};
 updateLocks();
 async function resultImage(){
   if(!current)throw new Error('No completed result');const r=current;
@@ -79,12 +80,16 @@ async function resultImage(){
   c.font='18px sans-serif';c.fillText('Point-in-time estimates · Cloudflare edge · Not a plan guarantee',70,585);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Image unavailable')),'image/png'));
 }
-function downloadBlob(blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netbooster-result.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
-$('save-image').onclick=async()=>{try{downloadBlob(await resultImage());text('image-status','PNG created on this device.');}catch{text('image-status','Complete a test first, then retry.');}};
+function downloadBlob(blob){
+  if(imageURL)URL.revokeObjectURL(imageURL);imageURL=URL.createObjectURL(blob);
+  const a=$('image-download-link');a.href=imageURL;a.hidden=false;a.click();
+}
+$('save-image').onclick=async()=>{const result=current;try{const blob=await resultImage();if(current!==result)return;downloadBlob(blob);text('image-status','PNG ready. If downloading did not start, use Save generated PNG.');}catch{text('image-status','Complete a test first, then retry.');}};
 $('share-image').onclick=async()=>{
-  try{const blob=await resultImage(),file=new File([blob],'netbooster-result.png',{type:'image/png'});
+  const result=current;
+  try{const blob=await resultImage();if(current!==result)return;const file=new File([blob],'netbooster-result.png',{type:'image/png'});
     if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'My Netbooster result'});text('image-status','Share action finished.');}
-    else{downloadBlob(blob);text('image-status','Image downloaded. Attach it to your preferred app.');}
+    else{downloadBlob(blob);text('image-status','PNG ready. Use Save generated PNG if downloading did not start, then attach it to your preferred app.');}
   }catch(e){text('image-status',e.name==='AbortError'?'Sharing cancelled.':'Image sharing unavailable. Try Download PNG.');}
 };
 const embedURL=new URL('./',location.href);embedURL.search='embed=1';embedURL.hash='';

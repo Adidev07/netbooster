@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {planPercent,transferSeconds,stats,latencySummary} from './public/tools-core.js';
-import {dnsComparison,httpReliability} from './public/diagnostics.js';
+import {dnsComparison,httpReliability,lookupConnection} from './public/diagnostics.js';
 test('plan comparison retains above-plan measurements and rejects invalid plans',()=>{
   assert.equal(planPercent(120,100),120);assert.equal(planPercent(0,100),0);
   for(const p of [0,-1,NaN,Infinity])assert.equal(planPercent(50,p),null);
@@ -27,4 +27,14 @@ test('HTTP reliability counts request failures without treating them as packet l
   const original=globalThis.fetch;let count=0;
   globalThis.fetch=async()=>{count++;if(count%4===0)throw new TypeError('network failed');return{ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};};
   try{const r=await httpReliability(new AbortController().signal);assert.equal(r.total,20);assert.equal(r.failed,5);assert.equal(r.samples.length,15);}finally{globalThis.fetch=original;}
+});
+test('IP lookup falls back without inventing an operator and never falls back after cancellation',async()=>{
+  const original=globalThis.fetch;const calls=[];
+  globalThis.fetch=async url=>{calls.push(url);return String(url).includes('ipapi.co')?{ok:false,json:async()=>({error:true})}:{ok:true,json:async()=>({ip:'203.0.113.4'})};};
+  try{
+    assert.deepEqual(await lookupConnection(new AbortController().signal),{ip:'203.0.113.4',operator:null,provider:'ipify'});assert.equal(calls.length,2);
+    const controller=new AbortController();calls.length=0;
+    globalThis.fetch=async url=>{calls.push(url);controller.abort(new DOMException('Stopped','AbortError'));throw controller.signal.reason;};
+    await assert.rejects(lookupConnection(controller.signal),{name:'AbortError'});assert.equal(calls.length,1);
+  }finally{globalThis.fetch=original;}
 });

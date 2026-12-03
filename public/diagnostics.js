@@ -1,5 +1,18 @@
 const origin='https://speed.cloudflare.com';
 const options={cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'};
+export async function lookupConnection(signal) {
+  const providers=[['ipapi.co','https://ipapi.co/json/'],['ipify','https://api64.ipify.org?format=json']];
+  for(const [provider,url]of providers){
+    signal.throwIfAborted();
+    try{
+      const r=await fetch(url,{...options,signal:AbortSignal.any([signal,AbortSignal.timeout(8000)])});
+      const data=await r.json();signal.throwIfAborted();
+      if(!r.ok||data.error||typeof data.ip!=='string'||!data.ip.trim())throw new Error('Lookup unavailable');
+      return {ip:data.ip,operator:provider==='ipapi.co'&&typeof data.org==='string'?data.org:null,provider};
+    }catch(error){if(signal.aborted)throw signal.reason;}
+  }
+  throw new Error('Lookup providers unavailable');
+}
 export async function latencyProbe(signal) {
   const start=performance.now();
   const response=await fetch(origin+'/__down?bytes=0&probe='+crypto.randomUUID(),{...options,signal:AbortSignal.any([signal,AbortSignal.timeout(2500)])});
