@@ -13,6 +13,7 @@ function persist() {
   catch { $('storage-status').textContent = 'Could not save history in this browser. You can still export this visit’s results.'; }
 }
 function renderHistory() {
+  window.dispatchEvent(new CustomEvent('netbooster:history',{detail:history}));
   const host = $('history-list'); host.replaceChildren();
   $('clear-history').disabled = $('export-history').disabled = history.length === 0;
   if (!history.length) { host.append(node('p','No saved tests yet. Completed tests will appear here when saving is enabled.','muted')); return; }
@@ -83,7 +84,7 @@ export function finishDashboard(result) {
   const insights=explainResult(result);
   $('activity-list').replaceChildren();
   for(const activity of insights.quality) {
-    const row=node('div','','activity-row');row.append(node('span',activity.name));
+    const row=node('div','','activity-row');row.append(node('span',({'HD streaming':'▣','4K streaming':'▣','Video calls':'◉','Online gaming':'🎮','Everyday browsing':'◎','Cloud backup':'☁'}[activity.name]||'•')+' '+activity.name));
     const badge=node('b',activity.ready?'Meets guide':'May be limited',activity.ready?'ready':'limited');
     row.title=activity.reason; row.append(badge);$('activity-list').append(row);
     const reason=node('p',activity.reason,'activity-reason');row.after(reason);

@@ -23,7 +23,7 @@ Open http://localhost:3000. `PORT` changes the listening port. `node --watch ser
 - Copy or download a completed result summary. No public result links or social posting.
 - Connection details, FAQs, and a crawlable `/methodology` page.
 
-The screenshots supplied for inspiration include metrics this implementation does not measure. Packet loss, loaded latency, ISP, IP geolocation, and an arbitrary quality score are deliberately not fabricated.
+The screenshots supplied for inspiration include metrics this implementation does not measure. Loaded HTTP latency is now sampled during download/upload; median, p95 and added delay are shown without a fabricated quality grade. Optional IP/ISP information is requested only after a click. Real UDP packet loss requires a cooperating WebRTC backend and is not claimed by the HTTP reliability check.
 
 ## Measurement and privacy
 
@@ -48,9 +48,9 @@ $env:SITE_URL = 'https://your-real-domain.com'
 node server.mjs
 ```
 
-`SITE_URL` supplies the canonical URLs, Open Graph URL, structured-data URL, and `/sitemap.xml`. The sitemap lists the homepage and methodology page. The configured origin is used instead of trusting request Host headers. Until SITE_URL is configured, the preview emits `X-Robots-Tag: noindex, nofollow`, robots disallows crawling, and the sitemap returns 503 rather than advertising localhost. Restart the running server if deployment configuration changes.
+`SITE_URL` supplies the canonical URLs, Open Graph URL, structured-data URL, and `/sitemap.xml`. The sitemap lists the homepage, methodology page and India guide. The configured origin is used instead of trusting request Host headers. Until SITE_URL is configured, the preview emits `X-Robots-Tag: noindex, nofollow`, robots disallows crawling, and the sitemap returns 503 rather than advertising localhost. Restart the running server if deployment configuration changes.
 
-Public launch still requires DNS, HTTPS hosting, an actual domain, and Google Search Console ownership verification and sitemap submission. This local task does not publish a site or guarantee ranking. Search Console tokens are intentionally not invented. Public endpoint access has been verified but may change; Cloudflare's separately documented Network Quality API requires authorization. A production operation should arrange supported measurement access or its own remote infrastructure.
+The public app is hosted at https://adidev07.github.io/netbooster/ on GitHub Pages. Search Console ownership is verified; preserve the existing verification tag. Indexing and ranking are controlled by Google, and a submitted sitemap does not guarantee either. Public endpoint access has been verified but may change; Cloudflare's separately documented Network Quality API requires authorization. A production operation should arrange supported measurement access or its own remote infrastructure.
 
 References:
 - https://developers.google.com/search/docs/fundamentals/seo-starter-guide
@@ -88,3 +88,9 @@ node scripts/build-pages.mjs
 The `.github/workflows/pages.yml` workflow runs tests, builds the site with the Pages-provided URL, and deploys the resulting artifact after pushes to master or main. Pull requests run the tests/build without publishing. In repository Settings → Pages, use GitHub Actions as the publishing source.
 
 For a project site, robots.txt lives under the project path; the account-root robots.txt is controlled separately by the account site. Submit the generated sitemap URL directly through Google Search Console when configuring indexing.
+
+## Expanded tools (December 3, 2026)
+
+Show more info contains a plan checker, decimal/binary transfer calculator, Mbps conversion, timestamp-based history chart with average/best/worst, local PNG result cards, optional DoH comparisons, regional HTTP arrival timing, and HTTP reliability checks. Optional checks are cancellable, deadline-bounded, and interrupted by the main speed test. Neither HTTP request failures nor opaque regional replies establish packet loss or game-server ping. IP lookup uses ipapi.co only on demand and never enters history or result exports.
+
+The manifest and scoped service worker provide installation and cached guides/calculators. The service worker uses network-first caching for listed same-origin assets only and bypasses remote measurements, query-bearing URLs, and APIs. Tests require Internet access. Appearance offers system/light/dark, and selected controls/quick guides offer English/Hindi/Spanish. Embed `?embed=1` in an iframe for a click-to-start widget; automatic measurement is disabled in embed mode. No public measurement API or city/ISP average dataset is claimed.

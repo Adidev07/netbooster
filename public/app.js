@@ -2,6 +2,8 @@ import {formatMbps} from './insights.js';
 import {createThroughputWindow, INITIAL_UPLOAD_BYTES, MAX_UPLOAD_BYTES, nextUploadSize} from './measurement.js';
 import {buildMeter, meterFraction, meterAngle, createSpeedAnimator} from './meter.js';
 import {resetDashboard, updateGraph, finishDashboard, setTestStep, interruptDashboard} from './dashboard.js';
+import {latencyProbe} from './diagnostics.js';
+import {latencySummary} from './tools-core.js';
 const $ = id => document.getElementById(id);
 const testOrigin = 'https://speed.cloudflare.com';
 $('local-note').hidden = false;
@@ -28,18 +30,27 @@ function setSpeed(direction,speed) { speedAnimators[direction](speed); }
 for (const direction of ['download', 'upload']) buildMeter($(direction + '-ticks'));
 
 let controller, running = false;
+const embedded = new URLSearchParams(location.search).get('embed') === '1';
+if(embedded) document.body.classList.add('embedded');
 async function request(path, options = {}, signal = controller.signal) {
   const response = await fetch(new URL(path, testOrigin), { ...options, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal });
   if (!response.ok) throw new Error(`Server returned ${response.status}`);
   return response;
 }
-async function measure(direction) {
+async function measure(direction, result) {
   const upload = direction === 'upload';
   const phase = new AbortController();
   const signal = AbortSignal.any([controller.signal, phase.signal]);
   const warmup = 1500, duration = 8000;
   const throughput = createThroughputWindow();
   const graphSamples = [];
+  const loadedSamples = [];
+  let probeBusy=false;
+  const probes=setInterval(async()=>{
+    if(probeBusy || !throughput.active || signal.aborted)return;
+    probeBusy=true;
+    try { const ms=await latencyProbe(signal); if(throughput.active && !signal.aborted)loadedSamples.push(ms); } catch {} finally {probeBusy=false;}
+  },400);
   const payload = new Uint8Array(MAX_UPLOAD_BYTES);
   if (upload) for (let offset = 0; offset < payload.length; offset += 65536) crypto.getRandomValues(payload.subarray(offset, offset + 65536));
   const started = performance.now();
@@ -85,18 +96,20 @@ async function measure(direction) {
     if (failure) throw failure;
     if (controller.signal.aborted) throw new DOMException('Test stopped','AbortError');
   } finally {
-    phase.abort(); clearTimeout(timer); clearTimeout(warmupTimer); clearInterval(display);
+    phase.abort(); clearTimeout(timer); clearTimeout(warmupTimer); clearInterval(display); clearInterval(probes);
   }
   const sample = throughput.snapshot(performance.now());
   if (sample.elapsedMs <= 0 || sample.bytes === 0) throw new Error('Insufficient data');
-  const result = sample.mbps;
-  setSpeed(direction, result);
-  graphSamples.push({time:sample.elapsedMs/1000,speed:result}); updateGraph(direction, graphSamples);
-  return result;
+  const speed = sample.mbps;
+  result['loaded'+(upload?'Upload':'Download')]=latencySummary(loadedSamples,result.latency);
+  setSpeed(direction, speed);
+  graphSamples.push({time:sample.elapsedMs/1000,speed}); updateGraph(direction, graphSamples);
+  return speed;
 }
 async function start() {
   if (running) { controller.abort(); return; }
   running = true; controller = new AbortController();
+  window.dispatchEvent(new CustomEvent('netbooster:running',{detail:true}));
   const testStarted = performance.now();
   const result = {date:Date.now()};
   resetDashboard(); setTestStep('ping','active');
@@ -120,7 +133,7 @@ async function start() {
       $(direction + '-state').textContent = 'Measuring…';
       $('status').textContent = `Measuring ${direction} speed…`;
       setTestStep(direction,'active');
-      result[direction] = await measure(direction);
+      result[direction] = await measure(direction,result);
       setTestStep(direction,'done');
       $(direction).closest('section').className = 'reading done';
       $(direction + '-state').textContent = 'Complete';
@@ -128,6 +141,7 @@ async function start() {
     setTestStep('analysis','active');
     result.duration = (performance.now()-testStarted)/1000;
     finishDashboard(result); setTestStep('analysis','done');
+    window.dispatchEvent(new CustomEvent('netbooster:result',{detail:result}));
     $('progress').style.width = '100%'; $('status').textContent = 'Your speed test is complete';
   } catch (error) {
     if (!controller.signal.aborted) console.warn('Speed test failed:', error.name, error.message);
@@ -140,7 +154,9 @@ async function start() {
     }
   } finally {
     clearTimeout(timeout); running = false; $('start').textContent = '↻'; $('start').setAttribute('aria-label', 'Restart speed test'); $('start').title = 'Restart speed test';
+    window.dispatchEvent(new CustomEvent('netbooster:running',{detail:false}));
   }
 }
 $('start').onclick = start;
-start();
+if(!embedded && navigator.onLine)start();
+else $('status').textContent=embedded?'Press start to test your connection':'Offline — reconnect to run a speed test';

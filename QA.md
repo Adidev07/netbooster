@@ -49,3 +49,11 @@ The expanded information dashboard intentionally scrolls. The checks above apply
 These mobile checks used browser viewports, not physical iPhone/Android devices. Independent calibration against a controlled reference network was not performed. Results estimate throughput to Cloudflare; congestion, Wi-Fi, VPNs, endpoint limits, and unacknowledged uploads crossing the cutoff can affect the result. This session observed variable network conditions, including insufficient upload samples before the starting chunk was reduced. No single successful test guarantees provider availability.
 
 Text-summary generation and history export data logic were checked in tests; the final attempt to confirm downloaded files end to end was interrupted by a browser connection failure. The Download result control was clicked again after recovery, but no downloaded file was confirmed from the accessible filesystem. Download delivery is therefore not marked as verified in this audit. No existing history was cleared during testing.
+
+## December 3, 2026 expansion audit
+
+- 29 Node tests cover build/subpath metadata, existing measurement/meter/history logic, unit conversion, plan percentages, loaded latency summaries, and DoH/HTTP failure handling.
+- Chrome completed a real remote test with loaded HTTP probes in both directions; no measurement was mocked for the UI check. History graph/statistics and plan percentage rendered.
+- Collapsed layouts had no vertical/horizontal overflow at 1536×674, 390×844 and 320×568. Dark mode and Hindi main controls were checked.
+- Real DoH queries returned three samples per provider. Regional timing, IP provider availability, OS installation, offline launch and native PNG sharing remain deployment/device-dependent and are not marked fully verified here.
+- Methodology URL inspection confirmed Page is indexed, successful Googlebot smartphone fetch, indexing allowed and correct canonical. Sitemap report remained Couldn’t fetch; the read-only API diagnostic is awaiting Google authorization.

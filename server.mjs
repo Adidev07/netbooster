@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const payload = randomBytes(256 * 1024);
 const assets = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'], '/dashboard.js': ['dashboard.js', 'text/javascript'], '/insights.js': ['insights.js', 'text/javascript'], '/meter.js': ['meter.js', 'text/javascript'], '/measurement.js': ['measurement.js', 'text/javascript'], '/methodology': ['methodology.html', 'text/html'], '/favicon.svg': ['favicon.svg', 'image/svg+xml'] };
+for(const file of ['advanced.js','diagnostics.js','tools-core.js','sw.js'])assets['/'+file]=[file,'text/javascript'];
+assets['/manifest.webmanifest']=['manifest.webmanifest','application/manifest+json'];
+assets['/app-icon.svg']=['app-icon.svg','image/svg+xml'];
+assets['/india']=['india.html','text/html'];
 export function publicOrigin(value = process.env.SITE_URL) {
   if (!value) return null;
   try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : null; } catch { return null; }
@@ -14,6 +18,7 @@ export function seoMetadata(origin, path, application = path === '/') {
   if (!origin) return '';
   const canonical = new URL(path, origin).href;
   const schema = application ? { '@context':'https://schema.org', '@type':'WebApplication', name:'Netbooster', url:canonical, applicationCategory:'UtilitiesApplication', operatingSystem:'Any', isAccessibleForFree:true, description:'Internet download and upload speed test with latency, jitter, and local history.' } : { '@context':'https://schema.org', '@type':'WebPage', name:'How Our Internet Speed Test Works', url:canonical, description:'Netbooster measurement methodology and privacy.' };
+  if(!application && /\/india\/?$/.test(path)){schema.name='Internet Speed in India';schema.description='A guide to comparing Indian broadband plans and interpreting independent speed data.';}
   return '<link rel="canonical" href="'+xmlEscape(canonical)+'"><meta property="og:url" content="'+xmlEscape(canonical)+'"><script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>';
 }
 export const server = http.createServer(async (req, res) => {
@@ -23,6 +28,7 @@ export const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   const origin = publicOrigin();
   if (!origin) res.setHeader('X-Robots-Tag','noindex, nofollow');
+  if(url.pathname==='/india/'){res.writeHead(308,{Location:'/india'});return res.end();}
   if (url.pathname === '/methodology/') { res.writeHead(308,{Location:'/methodology'}); return res.end(); }
   if (url.pathname === '/robots.txt') {
     res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});
@@ -31,7 +37,7 @@ export const server = http.createServer(async (req, res) => {
   if (url.pathname === '/sitemap.xml') {
     if (!origin) {res.writeHead(503,{'Content-Type':'text/plain'});return res.end('Set SITE_URL to the public origin to enable the sitemap.');}
     res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'});
-    return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/','/methodology'].map(path=>'<url><loc>'+xmlEscape(origin+path)+'</loc></url>').join('')+'</urlset>');
+    return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/','/methodology','/india'].map(path=>'<url><loc>'+xmlEscape(origin+path)+'</loc></url>').join('')+'</urlset>');
   }
   if (url.pathname === '/api/ping' && req.method === 'GET') {
     res.writeHead(204); return res.end();
@@ -66,6 +72,7 @@ export const server = http.createServer(async (req, res) => {
     try {
       const [file, type] = assets[url.pathname];
       let body = await readFile(new URL(`./public/${file}`, import.meta.url));
+      if(type==='text/html')body=Buffer.from(body.toString('utf8').replace('<!-- EXTRA INFO -->',await readFile(new URL('./public/extra-info.html',import.meta.url),'utf8')));
       if (type === 'text/html') body = Buffer.from(body.toString('utf8').replace('<!-- SEO -->',seoMetadata(origin,url.pathname)));
       res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8` }); res.end(body);
     } catch { res.writeHead(500); res.end('Unable to load application'); }

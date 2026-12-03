@@ -30,14 +30,15 @@ export function explainResult(result) {
     {name:'4K streaming',ready:d >= 15,reason:'15 Mbps download for one Netflix 4K stream.'},
     {name:'Video calls',ready:d >= 5 && u >= 5 && l < 150 && j < 30,reason:'Our guide: 5 Mbps each way, HTTP latency below 150 ms and jitter below 30 ms.'},
     {name:'Online gaming',ready:d >= 5 && u >= 2 && l < 60 && j < 20,reason:'Our guide: 5 Mbps down, 2 Mbps up, HTTP latency below 60 ms and jitter below 20 ms. Game-server latency can differ.'},
-    {name:'Everyday browsing',ready:d >= 5 && u >= 1,reason:'Our guide: 5 Mbps down and 1 Mbps up for one user.'}
+    {name:'Everyday browsing',ready:d >= 5 && u >= 1,reason:'Our guide: 5 Mbps down and 1 Mbps up for one user.'},
+    {name:'Cloud backup',ready:u >= 10,reason:'Our planning guide: 10 Mbps upload for recurring backups; large backups still take time.'}
   ];
   const tips = [];
   tips.push(d >= 25 ? 'Your measured download throughput has headroom for a single 4K stream. Other devices share that capacity.' : d >= 5 ? 'Your measured download throughput meets the Full HD streaming guide. Higher-resolution streams may need more bandwidth.' : 'Download throughput was below our Full HD guide. Pause other downloads and try again near your router.');
   if (u < 5) tips.push('Upload throughput may limit video calls or cloud backups. Pause backups and compare a wired test.');
   else tips.push('Upload throughput meets our single-call bandwidth guide. Call quality also depends on latency, congestion, and the call service.');
   if (l >= 100 || j >= 30) tips.push('HTTP response delay or variation was elevated. Compare Ethernet with Wi-Fi and repeat when other devices are idle.');
-  else tips.push('HTTP latency and variation were relatively low in this test. This does not measure latency while your connection is busy.');
+  else tips.push('HTTP latency and variation were relatively low in this test. Loaded HTTP delay is reported separately for download and upload.');
   return {quality,tips};
 }
 export function resultText(result) {

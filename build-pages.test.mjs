@@ -16,8 +16,14 @@ test('Pages build preserves repository subpath for all internal pages and assets
   const schema=JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   assert.equal(schema['@type'],'WebApplication');assert.equal(schema.url,'https://adidev07.github.io/netbooster/');
   assert.match(methodology,/rel="canonical" href="https:\/\/adidev07.github.io\/netbooster\/methodology\/"/);
-  assert.deepEqual((await readFile(join(outputDir,'sitemap.txt'),'utf8')).trim().split('\n'),['https://adidev07.github.io/netbooster/','https://adidev07.github.io/netbooster/methodology/']);
+  assert.deepEqual((await readFile(join(outputDir,'sitemap.txt'),'utf8')).trim().split('\n'),['https://adidev07.github.io/netbooster/','https://adidev07.github.io/netbooster/methodology/','https://adidev07.github.io/netbooster/india/']);
   assert.match(home,/<footer>[\s\S]*href="\/netbooster\/methodology\/">How it works<\/a>/);
+  assert.match(home,/id="plan-speed"/);assert.match(home,/id="history-chart"/);
+  assert.match(home,/href="\/netbooster\/manifest.webmanifest"/);
+  assert.doesNotMatch(home,/Your Internet speed is/);
+  const india=await readFile(join(outputDir,'india','index.html'),'utf8');
+  assert.match(india,/rel="canonical" href="https:\/\/adidev07.github.io\/netbooster\/india\/"/);
+  assert.match(india,/Internet Speed in India/);
   for(const file of STATIC_FILES)assert.ok((await readFile(join(outputDir,file))).length>0);
   assert.match(await readFile(join(outputDir,'sitemap.xml'),'utf8'),/https:\/\/adidev07.github.io\/netbooster\/methodology\//);
 });
